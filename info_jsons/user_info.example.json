@@ -1,0 +1,7 @@
+{
+  "email_login": "your_smtp_username@example.com",
+  "email_passwd": "your_smtp_password_or_app_password",
+  "email_fromaddr": "sender@example.com",
+  "email_toaddr": "recipient@example.com",
+  "smtpserver": "smtp.example.com:587"
+}

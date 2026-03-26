@@ -1,0 +1,23 @@
+{
+    "ClatsopP": {
+        "name": "Clatsop Plains",
+        "state": "Oregon", 
+        "provider": "DOGAMI-NANOOS",
+        "projection": "epsg:32126",
+        "transects": ["Delray", "Eastjetty", "Iredale", "Kim", "Rilea", "Seaside"]
+    },
+    "NeskowinLC": {
+        "name": "Neskowin",
+        "state": "Oregon", 
+        "provider": "DOGAMI-NANOOS",
+        "projection": "epsg:32126",
+        "transects": ["Nesk1", "Nesk2", "Nesk3", "Nesk4", "Nesk5", "Nesk6", "Nesk7", "Nesk8", "Nest9", "Nest10", "Nest11", "Nest12", "Nest13", "Nest14", "Nest15"]
+    },
+    "RockawayLC": {
+        "name": "Rockaway",
+        "state": "Oregon", 
+        "provider": "DOGAMI-NANOOS",
+        "projection": "epsg:32126",
+        "transects": ["Bay1", "Bay2", "Bay3", "Bay4", "Bay5", "Bay6", "Bay7", "Neh1", "Neh2", "Neh3", "Neh4", "Neh5", "Neh6", "Neh7", "Neh8", "Rck1", "Rck2", "Rck3", "Rck4", "Rck5", "Rck6", "Rck7", "Rck8", "Rck9", "Rck10"]
+    }
+}

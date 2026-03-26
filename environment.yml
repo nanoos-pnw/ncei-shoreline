@@ -1,0 +1,19 @@
+name: dogami-shoreline
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - bagit
+  - geopandas
+  - matplotlib
+  - netcdf4
+  - numpy
+  - pandas
+  - pyproj
+  - requests
+  - scipy
+  - shapely
+  - xmltodict
+  - jupyter

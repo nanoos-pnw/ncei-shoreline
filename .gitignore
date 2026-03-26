@@ -1,0 +1,42 @@
+# Python cache/artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Local secrets/config
+.env
+.env.*
+info_jsons/user_info.json
+
+# Generated logs and tracking outputs
+data/download_log.csv
+data/moved_data_log.csv
+data/package_tracking/
+
+# Generated exports
+exports/**/data/netCDF/
+exports/**/data/*.csv
+exports/**/data/csv/*.csv
+exports/**/data/*.geojson
+exports/**/data/*_FGDC_Metadata.xml
+exports/**/README.md
+exports/**/bag-info.txt
+exports/**/manifest-*.txt
+exports/**/tagmanifest-*.txt
+*.mat
+exports/RockawayLC/bagit.txt
+exports/NeskowinLC/bagit.txt
+exports/ClatsopP/bagit.txt
