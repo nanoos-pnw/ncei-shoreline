@@ -1,0 +1,349 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+  <idinfo>
+    <citation>
+      <citeinfo>
+        <origin>Washington Department of Ecology</origin>
+        <pubdate>2008</pubdate>
+        <title>Ecology Coastal Monitoring and Analysis Program - North Beach Littoral Cell Beach Profile Change Data</title>
+        <edition>v_2026_01</edition>
+        <geoform>profile</geoform>
+        <serinfo>
+          <sername>Washington Department of Ecology</sername>
+          <issue>O-26-01</issue>
+        </serinfo>
+        <pubinfo>
+          <pubplace>Seattle, Washington, USA</pubplace>
+          <publish>Washington Department of Ecology</publish>
+        </pubinfo>
+        <onlink>http://nvs.nanoos.org/BeachMapping</onlink>
+        <lworkcit>
+          <citeinfo>
+            <origin>Washington Department of Ecology</origin>
+            <pubdate>2008</pubdate>
+            <title>Ecology Coastal Monitoring and Analysis Program - North Beach Littoral Sub-Cell Beach Profile Change Data</title>
+            <edition>v_2024_12</edition>
+            <geoform>profile</geoform>
+            <serinfo>
+              <sername>Washington Department of Ecology Open-File Report</sername>
+              <issue>O-08-15</issue>
+            </serinfo>
+            <pubinfo>
+              <pubplace>Seattle, Washington, USA</pubplace>
+              <publish>Washington Department of Ecology</publish>
+            </pubinfo>
+            <onlink>http://nvs.nanoos.org/BeachMapping</onlink>
+          </citeinfo>
+        </lworkcit>
+      </citeinfo>
+    </citation>
+    <descript>
+      <abstract>The Washington State Department of Ecology Coastal Monitoring and Analysis Program (CMAP) began monitoring the beaches of southwest Washington in summer 1997. The monitoring program is maintained with funding from the Northwest Association of Networked Ocean Observing System (NANOOS). The objective of this monitoring program is to document the response of Washingtons beaches to both short-term climate variability (e.g., El Ninos, extreme storms) and longer-term effects associated with the changing climate of the earth (e.g., increasing wave heights, changes to storm tracks, and sea level rise), that will influence Washingtons beaches over the next century. Understanding the wide range of responses characteristic of the Washington coast is critical for effectively managing the public beach both today and into the future. Beach monitoring undertaken as part of the CMAP effort is based on repeated high-accuracy surveys of selected beach profiles using a Trimble R7/R8/R9/R10/R12/R780 Real-Time Kinematic Global Navigation Satellite System (RTK-GNSS) mounted on either a backpack or on an all-terrain vehicle (ATV). The CMAP monitoring network currently consists of 62 beach monitoring sites. The data described here reflect seasonal monitoring at 15 sites along the Grayland Plains (Point Grenville to Grays Harbor) as well as 1 site that was discontinued in 2000. </abstract>
+      <purpose>The objective of this monitoring program is to document the response of Washington’s beaches to both short-term climate variability (e.g., El Niños, extreme storms) and longer-term effects associated with the changing climate of the earth (e.g., increasing wave heights,
+changes to storm tracks, and sea level rise), that will influence the stability or instability of Washington’s beaches over the next century.</purpose>        
+    <transectnames>GraylandPlains16, GraylandPlains17, GraylandPlains18, GraylandPlains19, GraylandPlains20, GraylandPlains21, GraylandPlains22, GraylandPlains23, GraylandPlains24</transectnames>
+    </descript>
+    <timeperd>
+      <timeinfo>
+        <sngdate>
+          <caldate>20190423</caldate>
+        </sngdate>
+        <rngdates>
+          <begdate>19970901</begdate>
+          <enddate>Ongoing</enddate>
+        </rngdates>
+      </timeinfo>
+      <current>v_2024_12</current>
+    </timeperd>
+    <status>
+      <progress>Complete</progress>
+      <update>Ongoing. Data is complete in the North Beach littoral sub-cell through Fall 2024 with updates soon to follow to bring the dataset up to present. This sub-cell extends from Point Grenville in the north to the Grays Harbor estuary mouth in the south. </update>
+    </status>
+    <keywords>
+      <theme>
+        <themekt>ISO 19115 Topic Category</themekt>
+        <themekey>geoscientificinformation</themekey>
+        <themekey>oceans</themekey>
+        <themekey>climatologyMeteorologyAtmosphere</themekey>
+        <themekey>elevation</themekey>
+        <themekey>environment</themekey>
+      </theme>
+      <theme>
+        <themekt>Washington Geospatial Enterprise Office Metadata Keyword Thesaurus</themekt>
+        <themekey>Coastal zone</themekey>
+        <themekey>Topography</themekey>
+        <themekey>Climate change</themekey>
+        <themekey>Benchmark</themekey>
+        <themekey>Control Points</themekey>
+        <themekey>Global Positioning System (GPS) </themekey>
+        <themekey>Field Survey</themekey>
+        <themekey>Geomorphology</themekey>
+        <themekey>Coastal hazard</themekey>
+        <themekey>Coastal erosion</themekey>
+        <themekey>Accretion</themekey>
+        <themekey>Marine, shoreline</themekey>
+        <themekey>Beach</themekey>
+        <themekey>Dune</themekey>
+        <themekey>Wave erosion</themekey>
+        <themekey>Eolian</themekey>
+        <themekey>Sea cliff</themekey>
+        <themekey>Sea level change</themekey>
+        <themekey>Storms</themekey>
+      </theme>
+      <theme>
+        <themekey>El Nino</themekey>
+      </theme>
+      <place>
+        <placekt>Washington Geospatial Enterprise Office Metadata Keyword Thesaurus</placekt>
+        <placekey>Grays Harbor</placekey>
+      </place>
+      <place>
+        <placekey>Grays Harbor</placekey>
+      </place>
+      <stratum>
+        <stratkt>Washington Geospatial Enterprise Office Metadata Keyword Thesaurus</stratkt>
+        <stratkey>Littoral</stratkey>
+        <stratkey>Sediment</stratkey>
+      </stratum>
+      <temporal>
+        <tempkt>Washington Geospatial Enterprise Office Metadata Keyword Thesaurus</tempkt>
+        <tempkey>Summer</tempkey>
+        <tempkey>Fall</tempkey>
+        <tempkey>Winter</tempkey>
+      </temporal>
+    </keywords>
+    <accconst>None</accconst>
+    <useconst>REPORT DATA: This product is for informational purposes and may not have been prepared for or be suitable for legal, engineering, or surveying purposes. Users of this information should review or consult the primary data and information sources to ascertain the usability of the information. This publication cannot substitute for site-specific investigations by qualified practitioners. Site-specific data may give results that differ from the results shown in the publication. See the accompanying text report for more details on the limitations of the methods and data used to prepare this publication.</useconst>
+    <ptcontac>
+      <cntinfo>
+        <cntorgp>
+          <cntorg>Washington Department of Ecology </cntorg>
+        </cntorgp>
+        <cntaddr>
+          <addrtype>mailing and physical address</addrtype>
+          <address>800 NE Washington Street Suite 965</address>
+          <city>Seattle</city>
+          <state>Washington</state>
+          <postal>98105</postal>
+          <country>USA</country>
+        </cntaddr>
+        <cntvoice>1 206 673 1555</cntvoice>
+        <cntfax>1 206 673 1562</cntfax>
+        <cntemail>ecy-info@Washington.gov</cntemail>
+        <cntinst>When contacting the Washington Department of Ecology about this data set, please reference the data set title or other identifying information in your correspondence. Washington Department of Ecology publications can be downloaded from http://www.ecy.wa.gov</cntinst>
+      </cntinfo>
+      <cntinfo>
+        <cntperp>
+          <cntper>TBD</cntper>
+          <cntorg>Washington Department of Ecology </cntorg>
+        </cntperp>
+        <cntpos>Coastal Geomorphologist</cntpos>
+      </cntinfo>
+    </ptcontac>
+    <browse>
+      <browset>jpeg image (.jpg)</browset>
+    </browse>
+    <datacred>Funding for this work is provided through a grant from the Northwest Association of Networked Ocean Observing System, via the Integrated Ocean Observing System of NOAA</datacred>
+    <secinfo>
+      <secclass>Unclassified</secclass>
+    </secinfo>
+    <crossref>
+      <citeinfo>
+        <origin>Jonathan C. Allan and Roger Hart</origin>
+        <pubdate>2008</pubdate>
+        <title>Washington Beach and Shoreline Mapping and Analysis Program: 2007-2008 Beach Monitoring Report</title>
+        <serinfo>
+          <sername>Washington Department of Ecology Open-File Report</sername>
+          <issue>O-08-15</issue>
+        </serinfo>
+        <othercit>Allan, J.C., and Hart, R., 2007, Assessing the temporal and spatial variability of coastal change in the Neskowin littoral cell: Developing a comprehensive monitoring program for Washington beaches Washington Department of Ecology Open-file-report O-07-01, 27 p.</othercit>
+        <onlink>http://nvs.nanoos.org/BeachMapping</onlink>
+      </citeinfo>
+    </crossref>
+  </idinfo>
+  <dataqual>
+    <attracc>
+      <attraccr>The quality of source data is good. Attributes include point number, easting, northing, horizontal distance, elevation.</attraccr>
+    </attracc>
+    <logic>QA/QC performed on post-survey measurements to identify any point anomalies</logic>
+    <complete>Data is complete for the specified periods in which measurements were undertaken.</complete>
+    <posacc>
+      <horizpa>
+        <horizpar>The R7/R8 GPS system used has horizontal errors of approximately ±1 cm + 1 ppm (parts per million × the baseline length) and a vertical error of ±2 cm (Trimble Navigation Limited, 2009). Errors may be compounded by other factors such as poor satellite geometry, multipath, and poor atmospheric conditions, combining to increase the total error to several centimeters. DOGAMI uses a site calibration process in order to minimize such uncertainties. Once the local site calibration is completed, cross-shore beach profiles are surveyed with the R8 GPS rover unit mounted on a backpack; surveys are typically undertaken during low tide. The approach generally adopted involves walking from the landward edge of the primary dune, over the dune crest, down the beach face, and out into the ocean to approximately wading depth. A straight line perpendicular to the shore is achieved by navigating along a predetermined line displayed on a hand-held Trimble TSC2 computer connected to the R8 rover; RTK-DGPS corrections are provided by an R7 GPS base station located on an established benchmark. The computer shows the position of the operator relative to the survey line and indicates the deviation of the GPS operator from the line. The horizontal variability during and between subsequent surveys is generally minor, approximately 1 m (i.e., about ±0.5 m either side of the line) and, typically, results in negligible vertical uncertainties due to the wide, gently sloping beaches characteristic of much of the Washington coast. This method can reliably detect elevation changes on the order of 4-5 cm, that is, well below normal seasonal changes in beach elevation, which typically varies by 1–2 m.</horizpar>
+        <qhorizpa>
+          <horizpav> ±1 cm + 1 ppm (parts per million × the baseline length)</horizpav>
+          <horizpae>http://trl.trimble.com/docushare/dsweb/Get/Document-666215/R8-R6-5800_v400A_UserGuide.pdf</horizpae>
+        </qhorizpa>
+      </horizpa>
+      <vertacc>
+        <vertaccr>The R7/R8 GPS system used has horizontal errors of approximately ±1 cm + 1 ppm (parts per million × the baseline length) and a vertical error of ±2 cm (Trimble Navigation Limited, 2009). Errors may be compounded by other factors such as poor satellite geometry, multipath, and poor atmospheric conditions, combining to increase the total error to several centimeters. DOGAMI uses a site calibration process in order to minimize such uncertainties. Once the local site calibration is completed, cross-shore beach profiles are surveyed with the R8 GPS rover unit mounted on a backpack; surveys are typically undertaken during low tide. The approach generally adopted involves walking from the landward edge of the primary dune, over the dune crest, down the beach face, and out into the ocean to approximately wading depth. A straight line perpendicular to the shore is achieved by navigating along a predetermined line displayed on a hand-held Trimble TSC2 computer connected to the R8 rover; RTK-DGPS corrections are provided by an R7 GPS base station located on an established benchmark. The computer shows the position of the operator relative to the survey line and indicates the deviation of the GPS operator from the line. The horizontal variability during and between subsequent surveys is generally minor, approximately 1 m (i.e., about ±0.5 m either side of the line) and, typically, results in negligible vertical uncertainties due to the wide, gently sloping beaches characteristic of much of the Washington coast. This method can reliably detect elevation changes on the order of 4-5 cm, that is, well below normal seasonal changes in beach elevation, which typically varies by 1–2 m.</vertaccr>
+        <qvertpa>
+          <vertaccv> ±2 cm + 1 ppm (parts per million × the baseline length)</vertaccv>
+          <vertacce>http://trl.trimble.com/docushare/dsweb/Get/Document-666215/R8-R6-5800_v400A_UserGuide.pdf</vertacce>
+        </qvertpa>
+      </vertacc>
+    </posacc>
+    <lineage>
+      <srcinfo>
+        <srccite>
+          <citeinfo>
+            <origin>TBD</origin>
+            <pubdate>TBD</pubdate>
+            <title>Washington Beach and Shoreline Mapping and Analysis Program: 2007-2008 Beach Monitoring Report</title>
+            <geoform>profile</geoform>
+            <serinfo>
+              <sername>Washington Department of Ecology Open-File Report</sername>
+              <issue>O-08-15</issue>
+            </serinfo>
+            <pubinfo>
+              <pubplace>Seattle, Washington, USA</pubplace>
+              <publish>Washington Department of Ecology </publish>
+            </pubinfo>
+            <othercit>TBD</othercit>
+            <onlink>http://nvs.nanoos.org/BeachMapping</onlink>
+          </citeinfo>
+        </srccite>
+        <srctime>
+          <timeinfo>
+            <rngdates>
+              <begdate>19970901</begdate>
+              <enddate>Ongoing</enddate>
+            </rngdates>
+          </timeinfo>
+          <srccurr>http://nvs.nanoos.org/BeachMapping</srccurr>
+        </srctime>
+      </srcinfo>
+      <procstep>
+        <procdesc>The R7/R8 GPS system used has horizontal errors of approximately ±1 cm + 1 ppm (parts per million × the baseline length) and a vertical error of ±2 cm (Trimble Navigation Limited, 2009). Errors may be compounded by other factors such as poor satellite geometry, multipath, and poor atmospheric conditions, combining to increase the total error to several centimeters. DOGAMI uses a site calibration process in order to minimize such uncertainties. Once the local site calibration is completed, cross-shore beach profiles are surveyed with the R8 GPS rover unit mounted on a backpack; surveys are typically undertaken during low tide. The approach generally adopted involves walking from the landward edge of the primary dune, over the dune crest, down the beach face, and out into the ocean to approximately wading depth. A straight line perpendicular to the shore is achieved by navigating along a predetermined line displayed on a hand-held Trimble TSC2 computer connected to the R8 rover; RTK-DGPS corrections are provided by an R7 GPS base station located on an established benchmark. The computer shows the position of the operator relative to the survey line and indicates the deviation of the GPS operator from the line. The horizontal variability during and between subsequent surveys is generally minor, approximately 1 m (i.e., about ±0.5 m either side of the line) and, typically, results in negligible vertical uncertainties due to the wide, gently sloping beaches characteristic of much of the Washington coast. This method can reliably detect elevation changes on the order of 4-5 cm, that is, well below normal seasonal changes in beach elevation, which typically varies by 1–2 m.</procdesc>
+        <proccont>
+          <cntinfo>
+            <cntorgp>
+              <cntorg>Washington Department of Ecology </cntorg>
+            </cntorgp>
+            <cntaddr>
+              <addrtype>mailing and physical address</addrtype>
+              <address>800 NE Washington Street Suite 965</address>
+              <city>Seattle</city>
+              <state>Washington</state>
+              <postal>97232</postal>
+              <country>USA</country>
+            </cntaddr>
+            <cntvoice>1 971 673 1555</cntvoice>
+            <cntfax>1 971 673 1562</cntfax>
+            <cntemail>dogami-info@Washington.gov</cntemail>
+            <cntinst>When contacting DOGAMI about this data set, please reference the data set title or other identifying information in your correspondence. DOGAMI publications can be downloaded from http://www.Washingtongeology.org</cntinst>
+          </cntinfo>
+        </proccont>
+      </procstep>
+    </lineage>
+  </dataqual>
+  <spref>
+    <horizsys>
+      <planar>
+        <mapproj>
+          <mapprojn>Lambert_Conformal_Conic</mapprojn>
+          <mapprojp>
+            <longpc>-124.225000000</longpc>
+            <latprjc>47.10</latprjc>
+            <feast>2500000.00000000</feast>
+            <fnorth>0.00000000</fnorth>
+          </mapprojp>
+        </mapproj>
+      </planar>
+    </horizsys>
+  </spref>
+  <eainfo>
+    <detailed>
+      <attr>
+        <attrlabl>point id</attrlabl>
+        <attrdef>Column 1: Unique ID</attrdef>
+      </attr>
+      <attr>
+        <attrlabl>Easting</attrlabl>
+        <attrdef>Column 2: Easting (Washington State Plane Coordinate System, meters)</attrdef>
+      </attr>
+      <attr>
+        <attrlabl>Northing</attrlabl>
+        <attrdef>Column 3: Northing (Washington State Plane Coordinate System, meters)</attrdef>
+      </attr>
+      <attr>
+        <attrlabl>Horizontal distance</attrlabl>
+        <attrdef>Column 4: Horizontal distance (meters, relative to start point)</attrdef>
+      </attr>
+      <attr>
+        <attrlabl>Elevation</attrlabl>
+        <attrdef>Column 5: Elevation (meters, NAVD88)</attrdef>
+      </attr>
+    </detailed>
+  </eainfo>
+  <distinfo>
+    <distrib>
+      <cntinfo>
+        <cntorgp>
+          <cntorg>Washington Department of Ecology </cntorg>
+        </cntorgp>
+        <cntaddr>
+          <addrtype>mailing and physical address</addrtype>
+          <address>800 NE Washington Street Suite 965</address>
+          <city>Seattle</city>
+          <state>Washington</state>
+          <postal>97232</postal>
+          <country>USA</country>
+        </cntaddr>
+        <cntvoice>1 971 673 1555</cntvoice>
+        <cntfax>1 971 673 1562</cntfax>
+        <cntemail>dogami-info@Washington.gov</cntemail>
+        <cntinst>When contacting DOGAMI about this data set, please reference the data set title or other identifying information in your correspondence. DOGAMI publications can be downloaded from http://www.Washingtongeology.org</cntinst>
+      </cntinfo>
+    </distrib>
+    <distliab>Although these data have been processed successfully on a computer system at the Washington Department of Ecology, no warranty expressed or implied is made by DOGAMI regarding the utility of the data on any other system, nor shall the act of distribution constitute any such warranty.</distliab>
+    <stdorder>
+      <digform>
+        <digtinfo>
+          <formname>MAT Matlab datafile format OR EXCEL format</formname>
+        </digtinfo>
+      </digform>
+    </stdorder>
+    <availabl>
+      <timeinfo>
+        <sngdate>
+          <caldate>20190805</caldate>
+        </sngdate>
+        <rngdates>
+          <begdate>19970901</begdate>
+          <enddate>Ongoing</enddate>
+        </rngdates>
+      </timeinfo>
+    </availabl>
+  </distinfo>
+  <metainfo>
+    <metc>
+      <cntinfo>
+        <cntorgp>
+          <cntorg>Washington Department of Ecology </cntorg>
+        </cntorgp>
+        <cntaddr>
+          <addrtype>mailing and physical address</addrtype>
+          <address>800 NE Washington Street Suite 965</address>
+          <city>Seattle</city>
+          <state>Washington</state>
+          <postal>97232</postal>
+          <country>USA</country>
+        </cntaddr>
+        <cntvoice>1 971 673 1555</cntvoice>
+        <cntfax>1 971 673 1562</cntfax>
+        <cntemail>dogami-info@Washington.gov</cntemail>
+        <cntinst>When contacting DOGAMI about this data set, please reference the data set title or other identifying information in your correspondence. DOGAMI publications can be downloaded from http://www.Washingtongeology.org</cntinst>
+      </cntinfo>
+    </metc>
+    <metstdn>Washington Department of Ecology Metadata Standard</metstdn>
+    <metstdv>1.4</metstdv>
+    <metac>None</metac>
+    <metuc>None</metuc>
+    <metsi>
+      <metscs>None</metscs>
+      <metsc>None</metsc>
+      <metshd>None</metshd>
+    </metsi>
+  </metainfo>
+</metadata>
