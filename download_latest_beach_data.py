@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""Download the latest beach profile data files from the NANOOS WebDAV endpoint.
+"""Download the latest beach profile data files for Oregon and Washington.
 
-By default this script recursively scans the BeachProfile_data directory,
-downloads .mat files, and only updates local files when the remote version
-is newer based on the Last-Modified response header.
+Two data pathways feed the same download/sync logic:
+  - Oregon (DOGAMI): recursively scans the NANOOS WebDAV BeachProfile_data
+    directory for .mat files.
+  - Washington (WA Ecology): first tries to download a newer copy of
+    waecy_profiles_urls_ncei.csv from the WA Ecology server (keeping the
+    existing local copy if that fails), then reads .mat file URLs from
+    data/waecy_profiles_urls_ncei.csv.  Each file is named
+    '<Cell><N>_ReducedData.mat' and is assigned to its littoral cell via the
+    catalog (or the filename prefix with trailing digits removed).
+Local files are only updated when the remote version is newer based on the
+Last-Modified response header.
 
 Data flow overview:
-  1. Crawl the remote WebDAV directory tree starting at DEFAULT_BASE_URL,
-     collecting URLs for all .mat files found recursively.
+  1. Collect remote .mat URLs: crawl the WebDAV tree (Oregon) and/or read
+     the WA URL list (Washington), per --state / --littoral-cell.
   2. For each remote file, compare the Last-Modified header against the local
      file's mtime.  Skip files that are already current.
   3. Download new/updated files into data/latest_beach_data/ (the staging area).
@@ -23,6 +31,9 @@ Usage examples:
 
     # Download/sync only one littoral cell:
     python download_latest_beach_data.py --littoral-cell NeskowinLC
+
+    # Run only the Washington pathway:
+    python download_latest_beach_data.py --state washington
 
     # Preview what would be downloaded without writing files:
     python download_latest_beach_data.py --dry-run
@@ -53,8 +64,18 @@ from urllib.request import Request, urlopen
 # Base URL of the NANOOS WebDAV server that hosts the DOGAMI beach profile data.
 # The trailing slash is required for correct urljoin() behaviour in crawl_remote_files.
 DEFAULT_BASE_URL = "https://coho.nanoos.org/dav/BeachProfile_data/"
+# CSV listing the Washington Dept. of Ecology .mat file URLs (one URL per row).
+DEFAULT_WA_URL_FILE = "data/waecy_profiles_urls_ncei.csv"
+# Remote copy of that CSV; a newer version is fetched before each Washington run.
+DEFAULT_WA_URL_LIST_URL = (
+    "https://fortress.wa.gov/ecy/gispublic/appresources/SEA/nanoos/wa_data_ncei/"
+    "waecy_profiles_urls_ncei.csv"
+)
 # Number of seconds to wait for a server response before giving up.
 DEFAULT_TIMEOUT_SECONDS = 30
+# Catalog 'state' values that select each data processing pathway.
+OREGON_STATE = "Oregon"
+WASHINGTON_STATE = "Washington"
 
 
 class LinkParser(HTMLParser):
@@ -189,6 +210,97 @@ def crawl_remote_files(base_url: str, timeout: int, extension: str) -> list[Remo
             # Compute the path relative to the base URL for use as the local path.
             relative = unquote(parsed_target.path[len(base_path):]).lstrip("/")
             files.append(RemoteFile(url=target_url, relative_path=Path(relative)))
+
+    files.sort(key=lambda item: str(item.relative_path).lower())
+    return files
+
+
+def cell_name_from_filename(file_name: str, transect_to_catalog_cell: dict[str, str]) -> str:
+    """Return the littoral cell for a Washington '<Cell><N>_ReducedData.mat' file.
+
+    The littoral cell name is the part of the filename before '_ReducedData.mat'
+    (e.g. 'NorthBeach1').  The catalog lists these as transects of the cell
+    (e.g. 'NorthBeach1' -> 'NorthBeach'), so the catalog is consulted first.
+    If the file is not in the catalog, trailing digits are stripped from the
+    prefix ('LongBeach49' -> 'LongBeach').
+    """
+    prefix = extract_transect_name(file_name)
+    catalog_cell = transect_to_catalog_cell.get(prefix)
+    if catalog_cell is not None:
+        return catalog_cell
+    return prefix.rstrip("0123456789") or prefix
+
+
+def refresh_wa_url_file(list_url: str, url_file: Path, timeout: int, dry_run: bool) -> None:
+    """Try to replace the local Washington URL list with the remote copy.
+
+    The remote CSV is used only if it downloads successfully and contains at
+    least one http(s) URL.  On any failure (e.g. 404, network error, empty or
+    non-CSV response) the existing local file is kept and a message is printed.
+    In dry-run mode the remote file is fetched and checked but not written.
+    """
+    try:
+        with urlopen(Request(list_url, method="GET"), timeout=timeout) as response:
+            content = response.read()
+    except Exception as exc:
+        print(f"[Washington] Could not download URL list from {list_url} ({exc}); using existing {url_file}.")
+        return
+
+    text = content.decode("utf-8-sig", errors="replace")
+    url_count = sum(
+        1
+        for row in csv.reader(text.splitlines())
+        if any(cell.strip().lower().startswith(("http://", "https://")) for cell in row)
+    )
+    if url_count == 0:
+        print(f"[Washington] Remote URL list at {list_url} has no URLs; using existing {url_file}.")
+        return
+
+    if url_file.exists() and url_file.read_bytes() == content:
+        print(f"[Washington] URL list is up to date ({url_count} URLs).")
+        return
+
+    if dry_run:
+        print(f"[Washington] Dry run: would update {url_file} from {list_url} ({url_count} URLs).")
+        return
+
+    url_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = url_file.with_name(url_file.name + ".tmp")
+    tmp_path.write_bytes(content)
+    tmp_path.replace(url_file)
+    print(f"[Washington] Updated {url_file} from {list_url} ({url_count} URLs).")
+
+
+def read_wa_url_list(
+    url_file: Path,
+    extension: str,
+    transect_to_catalog_cell: dict[str, str],
+) -> list[RemoteFile]:
+    """Read the Washington .mat file URLs from a CSV and return RemoteFile records.
+
+    The first cell of each row that looks like an http(s) URL is used, so the
+    file may or may not have a header row.  Each file is staged under a folder
+    named for its littoral cell (e.g. 'NorthBeach/NorthBeach1_ReducedData.mat')
+    so sync_staged_to_existing() places it in data/<cell>/.
+    """
+    files: list[RemoteFile] = []
+    seen: set[str] = set()
+    with url_file.open("r", newline="", encoding="utf-8-sig") as fin:
+        for row in csv.reader(fin):
+            url = next(
+                (cell.strip() for cell in row if cell.strip().lower().startswith(("http://", "https://"))),
+                None,
+            )
+            if url is None or url in seen:
+                continue
+            seen.add(url)
+
+            file_name = unquote(Path(urlparse(url).path).name)
+            if extension and not file_name.lower().endswith(extension.lower()):
+                continue
+
+            cell = cell_name_from_filename(file_name, transect_to_catalog_cell)
+            files.append(RemoteFile(url=url, relative_path=Path(cell) / file_name))
 
     files.sort(key=lambda item: str(item.relative_path).lower())
     return files
@@ -617,7 +729,27 @@ def parse_args(argv: Iterable[str]) -> argparse.Namespace:
     parser.add_argument(
         "--base-url",
         default=DEFAULT_BASE_URL,
-        help="Base WebDAV directory URL to crawl.",
+        help="Base WebDAV directory URL to crawl for Oregon (DOGAMI) data.",
+    )
+    parser.add_argument(
+        "--wa-url-file",
+        default=DEFAULT_WA_URL_FILE,
+        help="CSV of Washington (WA Ecology) .mat file URLs, one per row.",
+    )
+    parser.add_argument(
+        "--wa-url-list-url",
+        default=DEFAULT_WA_URL_LIST_URL,
+        help=(
+            "Remote URL of the Washington URL-list CSV.  A newer copy is downloaded "
+            "over --wa-url-file before each Washington run; if it cannot be "
+            "retrieved the existing local file is used.  Pass '' to skip."
+        ),
+    )
+    parser.add_argument(
+        "--state",
+        choices=["all", "oregon", "washington"],
+        default="all",
+        help="Which data pathway(s) to run (default: all).",
     )
     parser.add_argument(
         "--output-dir",
@@ -713,18 +845,57 @@ def main(argv: Iterable[str]) -> int:
         )
         return 1
 
-    print(f"Scanning remote directory: {base_url}")
-    try:
-        remote_files = crawl_remote_files(base_url, timeout=args.timeout, extension=args.extension)
-    except Exception as exc:
-        print(f"Error while scanning remote files: {exc}", file=sys.stderr)
-        return 1
+    # Decide which pathway(s) to run.  A selected cell implies its own state.
+    run_oregon = args.state in {"all", "oregon"}
+    run_washington = args.state in {"all", "washington"}
+    if selected_cell:
+        cell_state = littoral_catalog[selected_cell].get("state")
+        run_oregon = run_oregon and cell_state != WASHINGTON_STATE
+        run_washington = run_washington and cell_state == WASHINGTON_STATE
+
+    washington_cells = {
+        key for key, info in littoral_catalog.items() if info.get("state") == WASHINGTON_STATE
+    }
+
+    remote_files: list[RemoteFile] = []
+
+    # Oregon pathway: crawl the NANOOS WebDAV server (DOGAMI data).
+    if run_oregon:
+        print(f"[Oregon] Scanning remote directory: {base_url}")
+        try:
+            oregon_files = crawl_remote_files(base_url, timeout=args.timeout, extension=args.extension)
+        except Exception as exc:
+            print(f"Error while scanning remote files: {exc}", file=sys.stderr)
+            return 1
+        # Washington cells are sourced from the WA URL list, never from WebDAV.
+        oregon_files = [
+            remote
+            for remote in oregon_files
+            if transect_to_catalog_cell.get(extract_transect_name(remote.relative_path.name))
+            not in washington_cells
+        ]
+        print(f"[Oregon] Found {len(oregon_files)} file(s).")
+        remote_files.extend(oregon_files)
+
+    # Washington pathway: read file URLs from the WA Ecology CSV list.
+    if run_washington:
+        wa_url_file = Path(args.wa_url_file)
+        if args.wa_url_list_url:
+            refresh_wa_url_file(args.wa_url_list_url, wa_url_file, args.timeout, args.dry_run)
+        print(f"[Washington] Reading file URLs from: {wa_url_file}")
+        try:
+            wa_files = read_wa_url_list(wa_url_file, args.extension, transect_to_catalog_cell)
+        except Exception as exc:
+            print(f"Error while reading Washington URL list {wa_url_file}: {exc}", file=sys.stderr)
+            return 1
+        print(f"[Washington] Found {len(wa_files)} file(s).")
+        remote_files.extend(wa_files)
 
     if selected_cell:
         remote_files = [
             remote
             for remote in remote_files
-            if transect_to_catalog_cell.get(extract_transect_name(remote.relative_path.name)) == selected_cell
+            if cell_name_from_filename(remote.relative_path.name, transect_to_catalog_cell) == selected_cell
         ]
         print(
             f"Filtering to littoral cell {selected_cell}: "
