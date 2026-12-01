@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate NCEI BagIt archive packages for DOGAMI shoreline profile data.
+"""Generate NCEI tar.gz archive packages for NANOOS shoreline profile data.
 
 This script is a callable version of the notebook workflow and supports
 processing one littoral cell, multiple cells, or all cells from the catalog.
@@ -15,8 +15,12 @@ Data flow overview:
   3. Convert raw data to a tidy pandas DataFrame, compute lon/lat coordinates via
      a pyproj EPSG:32126/32127 -> EPSG:4326 transform, and write per-transect CSV
      exports together with a GeoJSON inventory and a README to the exports/ folder.
-  4. Wrap each export folder as a BagIt package (SHA-256 manifests) and update the
-     JSON package-tracking file so subsequent runs can skip cells with no new data.
+  4. Package each cell as exports/<cell>.tar.gz containing ALL of the cell's
+     data (changed or not): the FGDC XML, inventory GeoJSON and README.md at the
+     archive root plus the 'csv' subdirectory.  No BagIt files are generated.
+     Alongside each tarball, write exports/<cell>.tar.gz.mnf containing one line:
+     '<file_name>,<checksum>,<size_in_bytes>'.  Then update the JSON
+     package-tracking file so subsequent runs can skip cells with no new data.
 
 Usage examples:
     # Package a single cell:
@@ -36,30 +40,28 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import shutil
-from collections import OrderedDict
+import tarfile
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import bagit
 import geopandas as gpd
 import pandas as pd
 import scipy.io as sio
 from pyproj import Transformer
 from shapely.geometry import LineString
 
+from provider_profiles import get_provider_profile, measurement_approach, projection_name
 
-# Maps the EPSG numeric code (as a string) to the human-readable NAD83 Oregon
-# State Plane projection name.  Bayocean/Nehalem/Rockaway/Nestucca/Neskowin all
-# use 32126 (North) or 32127 (South) depending on their latitude band.  The name
-# is written into BagIt bag-info and the README template.
-PROJECTION_NAMES = {
-    "32126": "NAD83 Oregon State Plane North",
-    "32127": "NAD83 Oregon State Plane South",
-}
+
+
+# Per-cell NCEI package naming: exports/<cell>.tar.gz + exports/<cell>.tar.gz.mnf
+TAR_SUFFIX = ".tar.gz"
+MANIFEST_SUFFIX = ".mnf"
 
 
 @dataclass
@@ -78,12 +80,16 @@ class ProcessResult:
                         .mat files).
         reason:         Short machine-readable skip reason, empty on success.
                         Current values: 'no_new_data', 'missing_data'.
+        tar_path:       Path of the cell's .tar.gz package (None when skipped).
+        manifest_path:  Path of the tarball's .mnf manifest (None when skipped).
     """
     littoral_cell: str
     export_dir: Path
     transect_count: int
     was_processed: bool = True
     reason: str = ""
+    tar_path: Path | None = None
+    manifest_path: Path | None = None
 
 
 def read_catalog(base_dir: Path, catalog_file: str) -> dict[str, Any]:
@@ -350,8 +356,8 @@ def build_transects_catalog_df(catalog: dict[str, Any], littoral_cell: str) -> p
     )
 
 
-def transect_mat_to_df(mat_path: Path) -> pd.DataFrame:
-    """Parse a DOGAMI transect MATLAB .mat file into a tidy survey DataFrame.
+def transect_mat_to_df(mat_path: Path, provider: str) -> pd.DataFrame:
+    """Parse a transect MATLAB .mat file into a tidy survey DataFrame.
 
     MAT file structure:
         Profile_data  — MATLAB cell array of shape (n_rows, n_surveys).
@@ -368,8 +374,9 @@ def transect_mat_to_df(mat_path: Path) -> pd.DataFrame:
             survey_number, survey_date, point_number, easting_meters,
             northing_meters, distance_meters, elevation_meters,
             measurement_approach
-        where measurement_approach is 'LIDAR' for surveys before 2004-01-01
-        and 'GPS' thereafter (reflecting the switch in field equipment).
+        where measurement_approach comes from provider_profiles.measurement_approach():
+        for DOGAMI, 'LIDAR' before 2004-01-01 and 'GPS' after; for WA Ecology
+        (RTK-GNSS ground surveys only), always 'GPS'.
 
     The calling code should handle a missing file before calling this function.
     """
@@ -427,9 +434,9 @@ def transect_mat_to_df(mat_path: Path) -> pd.DataFrame:
     transect_df = pd.concat(survey_dfs).reindex()
     transect_df.insert(1, "survey_date", pd.to_datetime(transect_df["date_str"]))
 
-    # Assign LIDAR vs GPS measurement approach based on survey date.
+    # Assign LIDAR vs GPS measurement approach from the provider's survey history.
     transect_df["measurement_approach"] = transect_df["survey_date"].apply(
-        lambda dt: "LIDAR" if dt < pd.Timestamp(date(2004, 1, 1)) else "GPS"
+        lambda dt: measurement_approach(dt, provider)
     )
     transect_df.drop(columns=["id", "date_str"], inplace=True)
     transect_df = transect_df.round(
@@ -449,7 +456,7 @@ def transect_inventory_lonlat(
 ) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
     """Compute three representative lon/lat points for a transect inventory row.
 
-    Transforms NAD83 Oregon State Plane (EPSG:32126 or 32127) easting/northing
+    Transforms NAD83 State Plane (catalog 'projection') easting/northing
     coordinates to WGS84 geographic (EPSG:4326) lon/lat using pyproj.
 
     The three returned points represent:
@@ -583,8 +590,9 @@ def process_littoral_cell(
     littoral_cell: str,
     floating_point_roundoffdigits: int,
     dry_run: bool,
+    checksum_algorithm: str = "md5",
 ) -> ProcessResult:
-    """Process all transects for one littoral cell and build its BagIt package.
+    """Process all transects for one littoral cell and build its NCEI tarball.
 
     Steps:
       1. Build a catalog DataFrame listing every expected transect.
@@ -594,10 +602,10 @@ def process_littoral_cell(
       4. Write per-transect CSV exports (rounded to floating_point_roundoffdigits).
       5. Compute a spatial inventory (median/start/end lon,lat per transect) and
          write inventory CSV + GeoJSON.
-    6. Fill in and write the README from bagit_README_template.md.
+      6. Fill in and write the README from bagit_README_template.md.
       7. Copy the FGDC metadata XML from metadata/<cell>_FGDC_Metadata.xml.
-      8. Call bagit.make_bag() to create SHA-256 manifests, then update bag-info
-         with DOGAMI/NANOOS-specific fields.
+      8. Tar all of the cell's data files into exports/<cell>.tar.gz and write
+         the single-line manifest exports/<cell>.tar.gz.mnf.
 
     In dry_run mode steps 4-8 are skipped; all computation still runs so any
     data issues will surface during a dry run.
@@ -618,12 +626,14 @@ def process_littoral_cell(
     """
     transects_catalog_df = build_transects_catalog_df(catalog, littoral_cell)
     epsg_code_str = catalog[littoral_cell]["projection"]  # e.g. 'epsg:32126'
-    epsg_code = epsg_code_str.split(":")[1]              # e.g. '32126'
+    epsg_code = epsg_code_str.split(":")[1].zfill(5)     # e.g. '32126' or '03212'
+    
 
     export_littoralcell_dir = exports_dir / littoral_cell
     export_csv_dir = export_littoralcell_dir / "csv"
     if not dry_run:
-        # Clear any previous export to avoid stale files ending up in the bag.
+        # Clear any previous export (including old BagIt files) so stale files
+        # never end up in the tarball.
         shutil.rmtree(export_littoralcell_dir, ignore_errors=True)
         export_littoralcell_dir.mkdir(parents=True, exist_ok=True)
         export_csv_dir.mkdir(parents=True, exist_ok=True)
@@ -642,7 +652,7 @@ def process_littoral_cell(
             print(f"  - Missing MAT file for transect {transect_name}. Skipping.")
             continue
         print(f"Transect: {transect_name}")
-        transect_df = transect_mat_to_df(mat_path)
+        transect_df = transect_mat_to_df(mat_path, catalog[littoral_cell]["provider"])
         transect_df_dct[transect_name] = transect_df
         # Keep a running maximum so we can report the last survey date in the summary.
         survey_date_max = max(survey_date_max, transect_df.survey_date.max())
@@ -656,7 +666,6 @@ def process_littoral_cell(
     if not dry_run:
         # Write one CSV per transect; filename encodes both cell and projection so
         # the NetCDF generator can locate files without additional lookup.
-        # CSV payload now lives in exports/<cell>/data/csv after bag creation.
         for transect_name, transect_df in transect_df_dct.items():
             fname = f"{littoral_cell}_{transect_name}_transect_data_prj_epsg{epsg_code}.csv"
             transect_df.to_csv(
@@ -724,6 +733,7 @@ def process_littoral_cell(
         geometry=inventory_df["transect_line"],
         crs="epsg:4326",
     ).drop(columns="transect_line")  # geometry column replaces the explicit line column
+    print(inventory_gdf)
 
     if not dry_run:
         inventory_df.to_csv(
@@ -749,8 +759,21 @@ def process_littoral_cell(
             "LITTORALCELL_DATEFIRST": littoralcell_datefirst,
             "LITTORALCELL_DATELAST": littoralcell_datelast,
             "EPSGCODE": epsg_code,
-            "PROJNAME": PROJECTION_NAMES.get(epsg_code, f"EPSG:{epsg_code}"),
+            "PROJNAME": projection_name(epsg_code),
+            "STATE": inventoryrow["state"],
+            "PROVIDER": inventoryrow["provider"],
         }
+        profile = get_provider_profile(inventoryrow["provider"])
+        replacements.update(
+            {
+                "PROGRAM_TITLE": profile["program_title"],
+                "ORGANIZATION_LINKS": profile["organization_links"],
+                "REGION": profile["region"],
+                "METHODS": profile["methods"],
+                "PROJECTION_INTRO": profile["projection_intro"],
+                "CREATOR_CONTACT": profile["creator_contact"],
+            }
+        )
 
         with (base_dir / "bagit_README_template.md").open("r", encoding="utf-8") as fr:
             readme_str = fr.read()
@@ -763,42 +786,13 @@ def process_littoral_cell(
         metadata_fname = f"{littoral_cell}_FGDC_Metadata.xml"
         shutil.copy2(base_dir / "metadata" / metadata_fname, export_littoralcell_dir / metadata_fname)
 
-        # Create the BagIt bag in place; this writes bag-info.txt, bagit.txt, and
-        # SHA-256 manifests into export_littoralcell_dir.  The directory contents
-        # become the payload (data/ subfolder within the bag).
-        bag = bagit.make_bag(export_littoralcell_dir, checksum=["sha256"])
-        # Convert the Payload-Oxum byte count to megabytes for the Bag-Size field.
-        dataset_size = float(bag.info["Payload-Oxum"].split(".")[0]) / 10**6
-
-        # Populate NCEI-required and NANOOS-specific bag-info fields using an
-        # OrderedDict to preserve a predictable field ordering in bag-info.txt.
-        bag_info = OrderedDict()
-        bag_info["Bag-Group-Identifier"] = (
-            "Oregon Department of Geological and Mineral Industries (DOGAMI): OBSMAP"
-        )
-        bag_info["Bag-Count"] = "1 of 1"  # each cell is packaged as a single bag
-        bag_info["Bag-Size"] = f"{dataset_size:.2f} MB"
-        bag_info["Contact-Email"] = "nanoos.dmac@gmail.com"
-        bag_info["Contact-Name"] = "NANOOS Data Manager"
-        # URN following the IOOS convention for littoral cell datasets.
-        bag_info["External-Identifier"] = f"urn:ioos:littoralcell:nanoos:dogami_{littoral_cell}"
-        bag_info["External-Description"] = (
-            "DOGAMI-NANOOS Oregon shoreline profile transects "
-            f"\nat {littoral_cell} littoral cell"
-            f" from {littoralcell_datefirst} to {littoralcell_datelast}"
-        )
-        bag_info["Internal-Sender-Identifier"] = littoral_cell
-        bag_info["Internal-Sender-Description"] = (
-            "DOGAMI shoreline profile transects "
-            f"\nat {littoral_cell} littoral cell"
-            f" from {littoralcell_datefirst} to {littoralcell_datelast}"
-        )
-        bag_info["Organization-address"] = "NANOOS, 1013 NE 40th St, Seattle, WA 98105"
-        bag_info["Source-Organization"] = "NANOOS"
-
-        # Merge NANOOS fields into the existing bag-info and re-save with manifests.
-        bag.info.update(bag_info)
-        bag.save(manifests=True)
+    tar_path = exports_dir / f"{littoral_cell}{TAR_SUFFIX}"
+    manifest_path = tar_path.with_name(tar_path.name + MANIFEST_SUFFIX)
+    if not dry_run:
+        # Package every file for the cell (changed or not) into one tarball,
+        # then write its single-line NCEI manifest.
+        write_cell_tarball(export_littoralcell_dir, tar_path)
+        write_tar_manifest(tar_path, manifest_path, checksum_algorithm)
 
     print(
         f"Completed {littoral_cell}: {len(transect_df_dct)} transects, "
@@ -809,12 +803,72 @@ def process_littoral_cell(
         littoral_cell=littoral_cell,
         export_dir=export_littoralcell_dir,
         transect_count=len(transect_df_dct),
+        tar_path=tar_path,
+        manifest_path=manifest_path,
     )
+
+
+def collect_package_members(export_littoralcell_dir: Path) -> list[Path]:
+    """Return the files to include in a cell's tarball, relative to its export dir.
+
+    Per NCEI's submission guidance the tarball holds only the data: the FGDC
+    XML, the inventory GeoJSON and README.md at the top level, plus the 'csv'
+    subdirectory of CSV files.  Anything else in the export folder (e.g. NetCDF
+    outputs written later by generate_erddap_netcdfs.py) is left out.
+    """
+    members = [
+        path
+        for pattern in ("*.xml", "*.geojson", "README.md")
+        for path in sorted(export_littoralcell_dir.glob(pattern))
+        if path.is_file()
+    ]
+    members.extend(sorted((export_littoralcell_dir / "csv").glob("*.csv")))
+    return [path.relative_to(export_littoralcell_dir) for path in members]
+
+
+def write_cell_tarball(export_littoralcell_dir: Path, tar_path: Path) -> None:
+    """Write a gzip-compressed tarball of the cell's data files.
+
+    Members are stored relative to the cell folder (no top-level directory), so
+    the archive root contains the XML, GeoJSON, README.md and the 'csv' folder.
+    The archive is written to a temporary file first and then renamed so a
+    failed run never leaves a truncated tarball in place.
+    """
+    members = collect_package_members(export_littoralcell_dir)
+    tmp_path = tar_path.with_name(tar_path.name + ".tmp")
+    with tarfile.open(tmp_path, "w:gz") as tar:
+        tar.add(export_littoralcell_dir / "csv", arcname="csv", recursive=False)
+        for rel_path in members:
+            tar.add(export_littoralcell_dir / rel_path, arcname=rel_path.as_posix())
+    tmp_path.replace(tar_path)
+    print(f"  Tarball: {tar_path} ({len(members)} files)")
+
+
+def file_checksum(path: Path, algorithm: str) -> str:
+    """Return the hex digest of a file, read in 1 MB chunks."""
+    digest = hashlib.new(algorithm)
+    with path.open("rb") as fin:
+        for chunk in iter(lambda: fin.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def write_tar_manifest(tar_path: Path, manifest_path: Path, algorithm: str) -> None:
+    """Write the NCEI manifest '<tar name>.mnf' for one tarball.
+
+    The manifest is a single line with no spaces:
+        <file_name>,<file_checksum_value>,<file_size_in_bytes>
+    The tarball sits at the top of the submission, so <file_name> has no
+    subdirectory prefix.
+    """
+    line = f"{tar_path.name},{file_checksum(tar_path, algorithm)},{tar_path.stat().st_size}"
+    manifest_path.write_text(line + "\n", encoding="utf-8")
+    print(f"  Manifest: {manifest_path} -> {line}")
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate NCEI BagIt packages for selected littoral cell(s)."
+        description="Generate NCEI tar.gz packages and manifests for selected littoral cell(s)."
     )
     parser.add_argument(
         "--base-dir",
@@ -852,7 +906,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Run processing logic without writing outputs or creating BagIt package.",
+        help="Run processing logic without writing outputs or creating tar packages.",
+    )
+    parser.add_argument(
+        "--checksum-algorithm",
+        choices=["md5", "sha256"],
+        default="md5",
+        help="Checksum algorithm used in each tarball's .mnf manifest (default: md5).",
     )
     parser.add_argument(
         "--moved-data-log",
@@ -980,6 +1040,7 @@ def main() -> int:
                 littoral_cell=littoral_cell,
                 floating_point_roundoffdigits=args.floating_point_roundoffdigits,
                 dry_run=args.dry_run,
+                checksum_algorithm=args.checksum_algorithm,
             )
         except FileNotFoundError as exc:
             print(f"Skipping {littoral_cell}: {exc}")
@@ -1007,6 +1068,8 @@ def main() -> int:
                     else None
                 ),
                 "export_dir": str(result.export_dir),
+                "tar_file": str(result.tar_path),
+                "manifest_file": str(result.manifest_path),
             }
 
     if not args.dry_run:
@@ -1020,7 +1083,8 @@ def main() -> int:
             print(f"- {result.littoral_cell}: skipped ({result.reason})")
 
         if not args.dry_run and result.was_processed:
-            print(f"  Exported to {result.export_dir}")
+            print(f"  Package: {result.tar_path}")
+            print(f"  Manifest: {result.manifest_path}")
 
     if not args.dry_run:
         print(f"Tracking state saved to {tracking_file}")

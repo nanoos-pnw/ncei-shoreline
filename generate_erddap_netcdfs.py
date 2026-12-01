@@ -7,15 +7,15 @@ It processes one, multiple, or all littoral cells under an exports directory.
 Data flow overview:
   1. Read the littoral cell catalog to validate which cells exist and obtain
      their projection EPSG codes.
-  2. For each cell, open its exports/<cell>/data/ directory which was populated
+  2. For each cell, open its exports/<cell>/ directory which was populated
      by generate_ncei_bagit_packages.py.
   3. Read the per-cell inventory CSV and FGDC metadata XML to populate NetCDF
      global attributes with study-level descriptive metadata.
-  4. For each transect CSV file, transform the NAD83 Oregon State Plane
+  4. For each transect CSV file, transform the NAD83 State Plane
      easting/northing coordinates to WGS84 lon/lat and write one NetCDF file
      following the CF-1.6 / ACDD-1.3 / IOOS-1.2 conventions.
 
-Output files are written to exports/<cell>/data/netCDF/<cell>_<transect>_transect_data.nc.
+Output files are written to exports/<cell>/netCDF/<cell>_<transect>_transect_data.nc.
 
 Usage examples:
     # Generate NetCDFs for a single cell:
@@ -43,6 +43,8 @@ import xmltodict
 from netCDF4 import Dataset
 from pyproj import Transformer
 
+from provider_profiles import get_provider_profile, projection_name
+
 
 def read_catalog(base_dir: Path, catalog_file: str) -> dict:
     """Load the littoral cell catalog from a JSON file.
@@ -64,7 +66,7 @@ def read_catalog(base_dir: Path, catalog_file: str) -> dict:
 def transect_inventory_lonlat(df: pd.DataFrame, epsg_code: str | int) -> list[tuple[float, float]]:
     """Transform every easting/northing point in a transect DataFrame to lon/lat.
 
-    Converts from NAD83 Oregon State Plane (EPSG:32126 or 32127) to WGS84
+    Converts from the transect's NAD83 State Plane projection to WGS84
     geographic coordinates (EPSG:4326) using pyproj.
 
     This function performs a per-point transform over every row in the DataFrame,
@@ -109,7 +111,8 @@ def create_transect_netcdf(
     field survey.
 
     Global attributes are sourced from:
-      - Hard-coded NANOOS/DOGAMI publisher and contributor metadata.
+      - Provider-specific titles/creator/contributor values (provider_profiles.py)
+        plus the NANOOS publisher block.
       - The FGDC metadata XML file (read via metadict) for study-level
         information such as abstract, purpose, and accuracy statements.
 
@@ -139,10 +142,15 @@ def create_transect_netcdf(
                               aligned row-for-row with transect_df.
     """
     dataset = Dataset(str(transect_netcdf_path), "w")
+    fillValue = -999
+    # Provider-specific titles/people (DOGAMI vs WA Ecology) and the readable
+    # name of the transect's State Plane projection.
+    profile = get_provider_profile(transect_df.loc[0, "provider"])
+    prj_name = projection_name(transect_df.loc[0, "projection"])
 
     try:
         # --- Global attributes (CF/ACDD/IOOS-required) ---
-        dataset.title = "DOGAMI-NANOOS Oregon Beach and Shoreline Mapping Analysis Program"
+        dataset.title = profile["netcdf_title"]
         # Pull abstract and purpose text directly from the FGDC XML so metadata
         # remains the single source of truth across all output formats.
         dataset.summary = metadict["metadata"]["idinfo"]["descript"]["abstract"]
@@ -153,25 +161,28 @@ def create_transect_netcdf(
         # The second cntinfo block contains the individual contact person;
         # the email address is embedded in the free-text cntper field.
         cntper = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][1]["cntperp"]["cntper"]
-        cntemail_ind = cntper.find("email:") + 6  # advance past the 'email:' label
-        dataset.contact = cntper[cntemail_ind:].strip()
+        if "email:" in cntper:
+            dataset.contact = cntper[cntper.find("email:") + 6:].strip()  # text after 'email:'
+        else:
+            # No contact person email (e.g. WA Ecology XML lists 'TBD'); use the org email.
+            dataset.contact = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][0]["cntemail"]
 
-        dataset.contributor_email = "Jonathan.ALLAN@oregon.gov, setht1@uw.edu"
-        dataset.contributor_name = "Jonathan Allan, Seth Travis"
-        dataset.contributor_role = "principalInvestigator, publisher"
+        dataset.contributor_email = profile["contributor_email"]
+        dataset.contributor_name = profile["contributor_name"]
+        dataset.contributor_role = profile["contributor_role"]
         dataset.contributor_role_vocabulary = "https://vocab.nerc.ac.uk/collection/G04/current/"
-        dataset.contributor_url = "http://www.oregongeology.org/, https//www.nanoos.org/"
+        dataset.contributor_url = profile["contributor_url"]
 
         dataset.creator_address = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][0]["cntaddr"]["address"]
         dataset.creator_city = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][0]["cntaddr"]["city"]
         dataset.creator_country = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][0]["cntaddr"]["country"]
         dataset.creator_email = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][0]["cntemail"]
         dataset.creator_institution = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][0]["cntorgp"]["cntorg"]
-        dataset.creator_name = "Jonanthan Allan"
+        dataset.creator_name = profile["creator_name"]
         dataset.creator_postalcode = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][0]["cntaddr"]["postal"]
-        dataset.creator_sector = "academic"
+        dataset.creator_sector = profile["creator_sector"]
         dataset.create_state = metadict["metadata"]["idinfo"]["ptcontac"]["cntinfo"][0]["cntaddr"]["state"]
-        dataset.creator_type = "person"
+        dataset.creator_type = profile["creator_type"]
 
         dataset.publisher_address = "Henderson Hall, 616 NE Northlake Place, Seattle, WA 98105"
         dataset.publisher_city = "Seattle"
@@ -183,7 +194,7 @@ def create_transect_netcdf(
         dataset.publisher_sector = "academic"
         dataset.publisher_state = "WA"
         dataset.publisher_type = "person"
-        dataset.publisher_url = "https//www.nanoos.org/"
+        dataset.publisher_url = "https://www.nanoos.org/"
         dataset.ror = "https://ror.org/01a258x16"
 
         dataset.position_accuracy = metadict["metadata"]["dataqual"]["posacc"]["horizpa"]["horizpar"]
@@ -262,26 +273,34 @@ def create_transect_netcdf(
         elev.description = "Vertical distance above reference level"
         elev.units = "meters"
         elev.vertical_datum = "NAVD88"
+        elev.fill_value = fillValue
+        elev.missing_value = fillValue
         elev[:] = np.expand_dims(transect_df.loc[:, "elevation_meters"].to_numpy(), axis=0)
 
         dist = dataset.createVariable("distance", "f8", ("transect_id", "time"))
         dist.long_name = "horizontal_distance"
         dist.description = "Horizontal distance in meters from the survey start point (0)"
         dist.units = "meters"
+        dist.fill_value = fillValue
+        dist.missing_value = fillValue
         dist[:] = np.expand_dims(transect_df.loc[:, "distance_meters"].to_numpy(), axis=0)
 
         easting = dataset.createVariable("easting_meters", "f8", ("transect_id", "time"))
         easting.long_name = "easting_meters"
-        easting.description = "NAD83 Oregon State Plane easting (meters) coordinate in the transect projection"
+        easting.description = f"{prj_name} easting (meters) coordinate in the transect projection"
         easting.units = "meters"
         easting.grid_mapping = transect_df.loc[0, "projection"]
+        easting.fill_value = fillValue
+        easting.missing_value = fillValue
         easting[:] = np.expand_dims(transect_df.loc[:, "easting_meters"].to_numpy(), axis=0)
 
         northing = dataset.createVariable("northing_meters", "f8", ("transect_id", "time"))
         northing.long_name = "northing_meters"
-        northing.description = "NAD83 Oregon State Plane northing (meters) coordinate in the transect projection"
+        northing.description = f"{prj_name} northing (meters) coordinate in the transect projection"
         northing.units = "meters"
         northing.grid_mapping = transect_df.loc[0, "projection"]
+        northing.fill_value = fillValue
+        northing.missing_value = fillValue
         northing[:] = np.expand_dims(transect_df.loc[:, "northing_meters"].to_numpy(), axis=0)
 
         crs = dataset.createVariable("crs", str, ("transect_id", "time"))
@@ -305,13 +324,13 @@ def create_transect_netcdf(
 def process_littoralcell(base_exports_dir: Path, sitename: str, dry_run: bool = False) -> tuple[int, int]:
     """Generate NetCDF files for all transects in one littoral cell's export folder.
 
-    Reads the inventory CSV and transect CSVs from exports/<cell>/data/csv/ (or
-    exports/<cell>/data/ for backward compatibility), and FGDC metadata XML from
-    exports/<cell>/data/,
+    Reads the inventory CSV and transect CSVs from exports/<cell>/csv/ and the
+    FGDC metadata XML from exports/<cell>/ (falling back to the legacy BagIt
+    layout under exports/<cell>/data/),
     then iterates over the transect entries in the inventory.  For each transect,
     it locates the corresponding transect-data CSV, computes WGS84 coordinates,
     converts survey dates to Unix timestamps, and writes a NetCDF file to
-    exports/<cell>/data/netCDF/.
+    exports/<cell>/netCDF/ (not included in the NCEI tarball).
 
     Missing transect CSVs are logged and counted as skipped rather than raising
     an exception so that a partially-exported cell still produces outputs for the
@@ -328,7 +347,9 @@ def process_littoralcell(base_exports_dir: Path, sitename: str, dry_run: bool = 
         CSV was not found.
     """
     loc_basedir = base_exports_dir / sitename
-    locdir = loc_basedir / "data"
+    # Current layout: exports/<cell>/{xml,geojson,README.md,csv/}.
+    # Legacy BagIt layout nested the same files under exports/<cell>/data/.
+    locdir = loc_basedir if (loc_basedir / "csv").is_dir() else loc_basedir / "data"
     csvdir = locdir / "csv" if (locdir / "csv").exists() else locdir
     savedir = locdir / "netCDF"       # where we write the .nc output files
 
@@ -385,6 +406,7 @@ def process_littoralcell(base_exports_dir: Path, sitename: str, dry_run: bool = 
         transect_df["littoralcell_fullname"] = loc_inventory.loc[transect_fileind, "littoralcell_fullname"]
         transect_df["transect_name"] = transect_name
         transect_df["projection"] = projection
+        transect_df["provider"] = loc_inventory.loc[transect_fileind, "provider"]
 
         # Convert the projected easting/northing values to WGS84 lon/lat for each row.
         transect_lonlats = transect_inventory_lonlat(transect_df.copy(), projection)
@@ -411,8 +433,9 @@ def process_littoralcell(base_exports_dir: Path, sitename: str, dry_run: bool = 
 def discover_littoral_cells(base_exports_dir: Path) -> list[str]:
     """Return a sorted list of littoral cell names for which export data exists.
 
-    A cell is considered exportable when its exports/<cell>/data/ subdirectory
-    exists, which is the layout written by generate_ncei_bagit_packages.py.
+    A cell is considered exportable when exports/<cell>/csv/ (current layout
+    written by generate_ncei_bagit_packages.py) or exports/<cell>/data/ (legacy
+    BagIt layout) exists.
     Cells that have been added to the catalog but not yet packaged will not
     appear in this list.
     """
@@ -421,7 +444,7 @@ def discover_littoral_cells(base_exports_dir: Path) -> list[str]:
         return cells
 
     for child in sorted(base_exports_dir.iterdir()):
-        if child.is_dir() and (child / "data").exists():
+        if child.is_dir() and ((child / "csv").is_dir() or (child / "data").is_dir()):
             cells.append(child.name)
     return cells
 

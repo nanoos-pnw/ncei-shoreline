@@ -24,21 +24,21 @@
         "name": "North Beach",
         "state": "Washington", 
         "provider": "WA-ECOLOGY",
-        "projection": "epsg:32126",
+        "projection": "epsg:32149",
         "transects": ["NorthBeach1", "NorthBeach2", "NorthBeach3", "NorthBeach4", "NorthBeach5", "NorthBeach6", "NorthBeach7", "NorthBeach8", "NorthBeach9","NorthBeach10","NorthBeach11","NorthBeach12","NorthBeach13","NorthBeach14","NorthBeach15","NorthBeach48"]
     },    
     "GraylandPlains": {
         "name": "Grayland Plains",
         "state": "Washington", 
         "provider": "WA-ECOLOGY",
-        "projection": "epsg:32126",
+        "projection": "epsg:32149",
         "transects": ["GraylandPlains16", "GraylandPlains17", "GraylandPlains18", "GraylandPlains19", "GraylandPlains20", "GraylandPlains21", "GraylandPlains22", "GraylandPlains23", "GraylandPlains24"]
     },    
     "LongBeach": {
         "name": "Long Beach",
         "state": "Washington", 
         "provider": "WA-ECOLOGY",
-        "projection": "epsg:32126",
+        "projection": "epsg:32149",
         "transects": ["LongBeach25","LongBeach26","LongBeach27","LongBeach28","LongBeach29","LongBeach30","LongBeach31","LongBeach32","LongBeach33","LongBeach34","LongBeach35","LongBeach36","LongBeach37","LongBeach38","LongBeach39","LongBeach40","LongBeach41","LongBeach49","LongBeach50","LongBeach51","LongBeach52","LongBeach53","LongBeach54"]
     }
 }
